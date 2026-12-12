@@ -1,2 +1,2 @@
 # wind_tunnel
-A wind tunnel simulation.
+A 2D wind tunnel simulation made with LBM and LÖVE framework.
