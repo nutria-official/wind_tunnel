@@ -1,114 +1,74 @@
-GRID_X = 300
-GRID_Y = 200
+GRID_X = 200
+GRID_Y = 100
 
-N_VEL = 9
 TAU = 0.53
-WIND_SPEED = 0.15
+WIND_SPEED = 0.05
 
-PPC = 2 -- Pixels Per Cell
+PPC = 12 -- Pixels Per Cell
 DRAW_RADIUS = 10
-
-DIR = {
-  "C",
-  "N",
-  "NE",
-  "E",
-  "SE",
-  "S",
-  "SW",
-  "W",
-  "NW",
-}
-
-WEIGHTS = {
-  C  = 4/9,
-  N  = 1/9,
-  NE = 1/36,
-  E  = 1/9,
-  SE = 1/36,
-  S  = 1/9,
-  SW = 1/36,
-  W  = 1/9,
-  NW = 1/36,
-}
-
-LATTICE_NODES = {}
-for i = 1, GRID_X do
-  LATTICE_NODES[i] = {}
-  for j = 0, GRID_Y + 1 do
-    LATTICE_NODES[i][j]= {
-      population = {
-        C  = WEIGHTS["C" ],
-        N  = WEIGHTS["N" ],
-        NE = WEIGHTS["NE"],
-        E  = WEIGHTS["E" ],
-        SE = WEIGHTS["SE"],
-        S  = WEIGHTS["S" ],
-        SW = WEIGHTS["SW"],
-        W  = WEIGHTS["W" ],
-        NW = WEIGHTS["NW"],
-      },
-      is_solid = false
-    }
-  end
-end
-
-
 SPEED_OF_SOUND_SQUARED = 1/3
 
-VEL = {
-  C =  {x =  0, y =  0},
-  N =  {x =  0, y =  1},
-  NE = {x =  1, y =  1},
-  E =  {x =  1, y =  0},
-  SE = {x =  1, y = -1},
-  S =  {x =  0, y = -1},
-  SW = {x = -1, y = -1},
-  W =  {x = -1, y =  0},
-  NW = {x = -1, y =  1},
+WEIGHTS = {
+  4/9,
+  1/9,
+  1/36,
+  1/9,
+  1/36,
+  1/9,
+  1/36,
+  1/9,
+  1/36,
 }
 
-OPPOSITE_DIR = {
-  C  = "C" ,
-  N  = "S" ,
-  NE = "SW",
-  E  = "W" ,
-  SE = "NW",
-  S  = "N" ,
-  SW = "NE",
-  W  = "E" ,
-  NW = "SE",
-}
+GRID = {}
+COLLISION = {}
 
-COLLISION_NODES = {}
 for i = 1, GRID_X do
-  COLLISION_NODES[i] = {}
+  GRID[i] = {}
+  COLLISION[i] = {}
   for j = 0, GRID_Y + 1 do
-    COLLISION_NODES[i][j] = {
-      population = {
-        C  = WEIGHTS["C" ],
-        N  = WEIGHTS["N" ],
-        NE = WEIGHTS["NE"],
-        E  = WEIGHTS["E" ],
-        SE = WEIGHTS["SE"],
-        S  = WEIGHTS["S" ],
-        SW = WEIGHTS["SW"],
-        W  = WEIGHTS["W" ],
-        NW = WEIGHTS["NW"],
-      },
-      is_solid = false
-    }
+    GRID[i][j] = {}
+    COLLISION[i][j] = {}
+
+    GRID[i][j].population = {}
+    COLLISION[i][j].population = {}
+
+    for k = 1, 9 do
+     GRID[i][j].population[k] = WEIGHTS[k]
+     COLLISION[i][j].population[k] = WEIGHTS[k]
+    end
+
+      GRID[i][j].is_solid = false
+      COLLISION[i][j].is_solid = false
   end
 end
+
+VEL = {
+  {x =  0, y =  0},
+  {x =  0, y =  1},
+  {x =  1, y =  1},
+  {x =  1, y =  0},
+  {x =  1, y = -1},
+  {x =  0, y = -1},
+  {x = -1, y = -1},
+  {x = -1, y =  0},
+  {x = -1, y =  1},
+}
+
+OP_DIR = {
+  [2] = 6, -- N = S
+  [3] = 7, -- NE = SW
+  [4] = 8, -- E = W
+  [5] = 9, -- SE = NW
+}
 
 function reset()
   for i = 1, GRID_X do
     for j = 0, GRID_Y + 1 do
       if(j == 0 or j > GRID_Y) then
-        LATTICE_NODES[i][j].is_solid = true
-      else
-      LATTICE_NODES[i][j].population = set_flow(1, WIND_SPEED, 0)
+        GRID[i][j].is_solid = true
       end
+      GRID[i][j].population = set_flow(1, WIND_SPEED, 0)
     end
   end
 end
@@ -116,10 +76,9 @@ end
 function set_flow(density, ux, uy)
   local eq = {}
   local uu = ux*ux + uy*uy
-  for k = 1, N_VEL do
-    local d = DIR[k]
-    local cu = VEL[d].x * ux + VEL[d].y * uy
-    eq[d] = WEIGHTS[d] * density * (1
+  for k = 1, 9 do
+    local cu = VEL[k].x * ux + VEL[k].y * uy
+    eq[k] = WEIGHTS[k] * density * (1
             + cu / SPEED_OF_SOUND_SQUARED
             + cu^2 / (2 * SPEED_OF_SOUND_SQUARED^2)
             - uu / (2 * SPEED_OF_SOUND_SQUARED))
@@ -143,11 +102,11 @@ end
 function love.draw()
   for i = 1, GRID_X do
     for j = 1, GRID_Y do
-      if(LATTICE_NODES[i][j].is_solid) then
+      if(GRID[i][j].is_solid) then
         love.graphics.setColor(100, 100, 100)
         love.graphics.rectangle("fill", (i-1)*PPC, (j-1)*PPC, PPC, PPC)
       else
-        local u = get_velocity(LATTICE_NODES[i][j])
+        local u = get_velocity(GRID[i][j])
         local speed = math.sqrt(u.x^2 + u.y^2)
         local g = math.min(speed * PPC, 1)
         love.graphics.setColor(g, g, 1 - g)
@@ -160,8 +119,8 @@ end
 function get_density(node)
   local density = 0
 
-  for i = 1, N_VEL do
-    density = density + node.population[DIR[i]]
+  for k = 1, 9 do
+    density = density + node.population[k]
   end
   return density
 end
@@ -171,9 +130,9 @@ function get_velocity(node)
   local ux = 0
   local uy = 0
 
-  for i = 1, N_VEL do
-    ux = ux + VEL[DIR[i]].x * node.population[DIR[i]]
-    uy = uy + VEL[DIR[i]].y * node.population[DIR[i]]
+  for k = 1, 9 do
+    ux = ux + VEL[k].x * node.population[k]
+    uy = uy + VEL[k].y * node.population[k]
   end
   return {x = ux / density, y = uy / density}
 end
@@ -185,11 +144,11 @@ function equilibrium(node)
 
   local uu = velocity.x * velocity.x + velocity.y * velocity.y
 
-  for k = 1, N_VEL do
-    local weight = WEIGHTS[DIR[k]]
-    local cu = VEL[DIR[k]].x * velocity.x + VEL[DIR[k]].y * velocity.y
+  for k = 1, 9 do
+    local weight = WEIGHTS[k]
+    local cu = VEL[k].x * velocity.x + VEL[k].y * velocity.y
 
-    eq[DIR[k]] = weight * density * (1 + cu / SPEED_OF_SOUND_SQUARED
+    eq[k] = weight * density * (1 + cu / SPEED_OF_SOUND_SQUARED
                           + cu^2 / (2*SPEED_OF_SOUND_SQUARED^2)
                           - uu / (2*SPEED_OF_SOUND_SQUARED))
   end
@@ -200,19 +159,19 @@ end
 function collision()
   for i = 1, GRID_X do
     for j = 1, GRID_Y do
-      if not LATTICE_NODES[i][j].is_solid then
-        local eq = equilibrium(LATTICE_NODES[i][j])
-        for k = 1, N_VEL do
-          local cp = COLLISION_NODES[i][j].population[DIR[k]]
-          local lp = LATTICE_NODES[i][j].population[DIR[k]]
+      if not GRID[i][j].is_solid then
+        local eq = equilibrium(GRID[i][j])
+        for k = 1, 9 do
+          local cp = COLLISION[i][j].population[k]
+          local lp = GRID[i][j].population[k]
 
-          cp = lp - (lp - eq[DIR[k]])/TAU
+          cp = lp - (lp - eq[k])/TAU
 
-          COLLISION_NODES[i][j].population[DIR[k]] = cp
+          COLLISION[i][j].population[k] = cp
         end
       else
-        for k = 1, N_VEL do
-          COLLISION_NODES[i][j].population[DIR[k]] = LATTICE_NODES[i][j].population[DIR[k]]
+        for k = 1, 9 do
+          COLLISION[i][j].population[k] = GRID[i][j].population[k]
         end
       end
     end
@@ -222,11 +181,11 @@ end
 function streaming()
   for i = 1, GRID_X do
     for j = 1, GRID_Y do
-      for k = 1, N_VEL do
-        local ti = i + VEL[DIR[k]].x
-        local tj = j + VEL[DIR[k]].y
+      for k = 1, 9 do
+        local ti = i + VEL[k].x
+        local tj = j + VEL[k].y
         if not (ti == 0 or ti == GRID_X + 1) then
-          LATTICE_NODES[ti][tj].population[DIR[k]] = COLLISION_NODES[i][j].population[DIR[k]]
+          GRID[ti][tj].population[k] = COLLISION[i][j].population[k]
         end
       end
     end
@@ -236,19 +195,19 @@ end
 function boundary_conditions()
   for j = 1, GRID_Y do
 
-    LATTICE_NODES[1][j].population = set_flow(1, WIND_SPEED, 0)
+    GRID[1][j].population = set_flow(1, WIND_SPEED, 0)
 
-    LATTICE_NODES[GRID_X][j].population["NE"] = LATTICE_NODES[GRID_X - 1][j].population["NE"]
-    LATTICE_NODES[GRID_X][j].population["E"] = LATTICE_NODES[GRID_X - 1][j].population["E"]
-    LATTICE_NODES[GRID_X][j].population["SE"] = LATTICE_NODES[GRID_X - 1][j].population["SE"]
+    GRID[GRID_X][j].population[2] = GRID[GRID_X - 1][j].population[2]
+    GRID[GRID_X][j].population[3] = GRID[GRID_X - 1][j].population[3]
+    GRID[GRID_X][j].population[4] = GRID[GRID_X - 1][j].population[4]
   end
   for i = 1, GRID_X do
     for j = 0, GRID_Y + 1 do
-      local node = LATTICE_NODES[i][j]
+      local node = GRID[i][j]
       local p = node.population
       if(node.is_solid) then
         for k = 2, 5 do
-          local d, o = DIR[k], OPPOSITE_DIR[DIR[k]]
+          local d, o = k, OP_DIR[k]
           p[d], p[o] = p[o], p[d]
         end
       end
@@ -262,7 +221,7 @@ function user_input()
     for i = 1, GRID_X do
       for j = 1, GRID_Y do
         if((i - mx / PPC)^2 + (j - my / PPC)^2 < DRAW_RADIUS^2) then
-          LATTICE_NODES[i][j].is_solid = true
+          GRID[i][j].is_solid = true
         end
       end
     end
@@ -270,7 +229,7 @@ function user_input()
     for i = 1, GRID_X do
       for j = 1, GRID_Y do
         if((i - mx / PPC )^2 + (j - my / PPC)^2 < DRAW_RADIUS^2) then
-          LATTICE_NODES[i][j].is_solid = false
+          GRID[i][j].is_solid = false
         end
       end
     end
@@ -291,3 +250,8 @@ function love.keypressed(key)
     end
 end
 
+dy, dx = 0, 0
+
+function love.wheelmoved(dx, dy)
+  DRAW_RADIUS = DRAW_RADIUS + dy
+end
