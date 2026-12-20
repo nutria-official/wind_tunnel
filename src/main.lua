@@ -1,12 +1,14 @@
-GRID_X = 200
-GRID_Y = 100
+GRID_X = 300
+GRID_Y = 200
 
 TAU = 0.53
-WIND_SPEED = 0.05
+WIND_SPEED = 0.15
 
-PPC = 12 -- Pixels Per Cell
+PPC = 4 -- Pixels Per Cell
 DRAW_RADIUS = 10
 SPEED_OF_SOUND_SQUARED = 1/3
+
+F_D = { x = 0, y = 0 }
 
 WEIGHTS = {
   4/9,
@@ -114,6 +116,9 @@ function love.draw()
       end
     end
   end
+  local Re = WIND_SPEED*DRAW_RADIUS*2 / (SPEED_OF_SOUND_SQUARED*(TAU-0.5))
+  local C_D = 2*F_D.x/(WIND_SPEED^2*DRAW_RADIUS*2)
+  print("Wind speed:",WIND_SPEED,"tau:",TAU,"Re:",Re,"Height:",DRAW_RADIUS*2,"C_D",C_D,"Fx:",F_D.x,"Fy:",F_D.y)
 end
 
 function get_density(node)
@@ -135,6 +140,25 @@ function get_velocity(node)
     uy = uy + VEL[k].y * node.population[k]
   end
   return {x = ux / density, y = uy / density}
+end
+
+function get_force()
+  local Fx, Fy = 0, 0
+  for i = 1, GRID_X do
+    for j = 1, GRID_Y do
+      if not GRID[i][j].is_solid then
+        for k = 2, 9 do
+          local ci, cj = VEL[k].x, VEL[k].y
+          local ni, nj = ci + i, cj + j
+          if 0 < ni and GRID_X >= ni and 0 < nj and nj <= GRID_Y and GRID[ni][nj].is_solid then
+           Fx = Fx + 2 * COLLISION[i][j].population[k] * ci
+           Fy = Fy + 2 * COLLISION[i][j].population[k] * cj
+          end
+        end
+      end
+    end
+  end
+  return { x = Fx, y = Fy }
 end
 
 function equilibrium(node)
@@ -176,6 +200,7 @@ function collision()
       end
     end
   end
+  F_D = get_force()
 end
 
 function streaming()
