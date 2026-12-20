@@ -2,11 +2,13 @@ GRID_X = 300
 GRID_Y = 200
 
 TAU = 0.53
-WIND_SPEED = 0.15
+WIND_SPEED = 0.10
 
 PPC = 4 -- Pixels Per Cell
 DRAW_RADIUS = 10
 SPEED_OF_SOUND_SQUARED = 1/3
+
+HEIGHT = 0
 
 F_D = { x = 0, y = 0 }
 
@@ -116,9 +118,9 @@ function love.draw()
       end
     end
   end
-  local Re = WIND_SPEED*DRAW_RADIUS*2 / (SPEED_OF_SOUND_SQUARED*(TAU-0.5))
-  local C_D = 2*F_D.x/(WIND_SPEED^2*DRAW_RADIUS*2)
-  print("Wind speed:",WIND_SPEED,"tau:",TAU,"Re:",Re,"Height:",DRAW_RADIUS*2,"C_D",C_D,"Fx:",F_D.x,"Fy:",F_D.y)
+  local Re = WIND_SPEED*HEIGHT / (SPEED_OF_SOUND_SQUARED*(TAU-0.5))
+  local C_D = 2*F_D.x/(WIND_SPEED^2*HEIGHT)
+  print("Wind speed:",WIND_SPEED,"tau:",TAU,"Re:",Re,"Height:",HEIGHT,"C_D",C_D,"Draw radius",DRAW_RADIUS,"Fx:",F_D.x,"Fy:",F_D.y)
 end
 
 function get_density(node)
@@ -181,6 +183,7 @@ function equilibrium(node)
 end
 
 function collision()
+  local heighest, lowest = 1, GRID_Y
   for i = 1, GRID_X do
     for j = 1, GRID_Y do
       if not GRID[i][j].is_solid then
@@ -197,6 +200,9 @@ function collision()
         for k = 1, 9 do
           COLLISION[i][j].population[k] = GRID[i][j].population[k]
         end
+        if j > heighest then heighest = j end
+        if j < lowest then lowest = j end
+        HEIGHT = heighest - lowest
       end
     end
   end
