@@ -1,7 +1,7 @@
-GRID_X = 300
-GRID_Y = 200
+GRID_X = 200
+GRID_Y = 100
 
-TAU = 0.53
+TAU = 0.6
 WIND_SPEED = 0.10
 
 PPC = 4 -- Pixels Per Cell
@@ -185,7 +185,7 @@ end
 function collision()
   local heighest, lowest = 1, GRID_Y
   for i = 1, GRID_X do
-    for j = 1, GRID_Y do
+    for j = 0, GRID_Y + 1 do
       if not GRID[i][j].is_solid then
         local eq = equilibrium(GRID[i][j])
         for k = 1, 9 do
@@ -200,8 +200,8 @@ function collision()
         for k = 1, 9 do
           COLLISION[i][j].population[k] = GRID[i][j].population[k]
         end
-        if j > heighest then heighest = j end
-        if j < lowest then lowest = j end
+        if j > heighest and j < GRID_Y + 1 then heighest = j end
+        if j < lowest and j > 0 then lowest = j end
         HEIGHT = heighest - lowest
       end
     end
@@ -211,11 +211,11 @@ end
 
 function streaming()
   for i = 1, GRID_X do
-    for j = 1, GRID_Y do
+    for j = 0, GRID_Y + 1 do
       for k = 1, 9 do
         local ti = i + VEL[k].x
         local tj = j + VEL[k].y
-        if not (ti == 0 or ti == GRID_X + 1) then
+        if not (ti == 0 or ti == GRID_X + 1) and tj >= 0 and tj <= GRID_Y + 1 then
           GRID[ti][tj].population[k] = COLLISION[i][j].population[k]
         end
       end
